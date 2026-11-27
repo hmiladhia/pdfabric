@@ -72,5 +72,31 @@ Example:
 pdfabric compress ./report.pdf --ratio 0.5
 ```
 
+### Split
+
+Partition a PDF into one output file per page-range group:
+
+```
+pdfabric split INPUT RANGE...
+```
+
+- Each `RANGE` is a comma-joined list of 1-based page numbers and/or inclusive ranges (`3-4`), with open-ended shorthand (`5-` for "to the last page", `-5` for "from the first page"). Reversed ranges (`4-3`) are rejected.
+- One output file is written per `RANGE`, named `<stem>.part1.pdf`, `<stem>.part2.pdf`, etc., in the order the `RANGE` arguments are given.
+- Pages not claimed by any `RANGE` are written to an additional `<stem>.rest.pdf`, in ascending document order, unless every page was claimed or the rest file is disabled.
+- By default, output files are written next to `INPUT`; the command refuses to overwrite an existing output file unless forced.
+- The source PDF's outline (bookmarks) is not carried into any output file.
+
+Options:
+
+- `-o, --output-dir DIR` — write output files into `DIR` instead of next to `INPUT`. `DIR` must already exist.
+- `-f, --force` — overwrite output files if they already exist (by default the command refuses to overwrite any existing file).
+- `--rest / --no-rest` — enable (default) or disable the catch-all `<stem>.rest.pdf` file for unclaimed pages.
+
+Example:
+
+```
+pdfabric split ./report.pdf 1-3,7 4-6 -o ./parts
+```
+
 ## Contribute
 ...

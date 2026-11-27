@@ -7,6 +7,7 @@ import click
 
 from pdfabric.compress import CompressionRatioWarning, compress_file
 from pdfabric.merge import merge_directory
+from pdfabric.split import split_file
 
 
 @click.group()
@@ -155,6 +156,52 @@ def compress(  # noqa: PLR0913 - one parameter per CLI option
             )
         _echo_ratio_warnings(caught)
     except (FileNotFoundError, ValueError, FileExistsError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@pdfabric.command()
+@click.argument("input_path", type=click.Path(), metavar="INPUT")
+@click.argument("ranges", nargs=-1, metavar="RANGE...")
+@click.option(
+    "-o",
+    "--output-dir",
+    "output_dir",
+    type=click.Path(),
+    default=None,
+    help="Directory to write output files into. Defaults to a sibling of INPUT.",
+)
+@click.option(
+    "-f",
+    "--force",
+    is_flag=True,
+    default=False,
+    help="Overwrite output files if they already exist.",
+)
+@click.option(
+    "--rest/--no-rest",
+    "rest",
+    default=True,
+    help="Enable (default) or disable the catch-all file for unclaimed pages.",
+)
+def split(
+    input_path: str,
+    ranges: tuple[str, ...],
+    output_dir: Optional[str],
+    force: bool,
+    rest: bool,
+) -> None:
+    """Split INPUT into one output file per RANGE, plus an optional rest file."""
+    if not ranges:
+        raise click.ClickException("At least one RANGE is required.")
+    try:
+        split_file(
+            input_path,
+            list(ranges),
+            output_dir,
+            rest=rest,
+            force=force,
+        )
+    except (ValueError, FileNotFoundError, FileExistsError) as exc:
         raise click.ClickException(str(exc)) from exc
 
 

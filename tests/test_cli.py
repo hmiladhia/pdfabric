@@ -208,3 +208,106 @@ def test_compress_ratio_with_quality_errors_cleanly(tmp_path: Path) -> None:
 
     assert result.exit_code != 0
     assert "Traceback" not in result.output
+
+
+def test_split_default_invocation(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 8)
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "1-2", "3-4"])
+
+    assert result.exit_code == 0, result.output
+    expected_part_page_count = 2
+    assert (
+        len(PdfReader(tmp_path / "report.part1.pdf").pages) == expected_part_page_count
+    )
+    assert (
+        len(PdfReader(tmp_path / "report.part2.pdf").pages) == expected_part_page_count
+    )
+    expected_rest_page_count = 4
+    assert (
+        len(PdfReader(tmp_path / "report.rest.pdf").pages) == expected_rest_page_count
+    )
+
+
+def test_split_explicit_output_dir(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+
+    result = CliRunner().invoke(
+        pdfabric, ["split", str(source), "1-2", "-o", str(output_dir), "--no-rest"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert (output_dir / "report.part1.pdf").exists()
+
+
+def test_split_force_overwrites(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+    existing = tmp_path / "report.part1.pdf"
+    existing.write_bytes(b"existing")
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "1-2", "3-4", "-f"])
+
+    assert result.exit_code == 0, result.output
+    expected_page_count = 2
+    assert len(PdfReader(existing).pages) == expected_page_count
+
+
+def test_split_no_rest(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "1-2", "--no-rest"])
+
+    assert result.exit_code == 0, result.output
+    assert not (tmp_path / "report.rest.pdf").exists()
+
+
+def test_split_missing_range_errors_cleanly(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source)])
+
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+
+
+def test_split_invalid_range_errors_cleanly(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "4-3"])
+
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+
+
+def test_split_out_of_range_page_errors_cleanly(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "10"])
+
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+
+
+def test_split_missing_output_dir_errors_cleanly(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+
+    result = CliRunner().invoke(
+        pdfabric, ["split", str(source), "1-2", "-o", str(tmp_path / "missing")]
+    )
+
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+
+
+def test_split_existing_output_without_force_errors_cleanly(tmp_path: Path) -> None:
+    source = _make_pdf(tmp_path / "report.pdf", 4)
+    existing = tmp_path / "report.part1.pdf"
+    existing.write_bytes(b"existing")
+
+    result = CliRunner().invoke(pdfabric, ["split", str(source), "1-2", "3-4"])
+
+    assert result.exit_code != 0
+    assert "Traceback" not in result.output
+    assert existing.read_bytes() == b"existing"
